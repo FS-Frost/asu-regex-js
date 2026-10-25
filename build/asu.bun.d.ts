@@ -160,7 +160,19 @@ export type ASSFile = {
 	extraData: SectionExtraData;
 };
 export declare function ASSFileToString(file: ASSFile): string;
+export type ParseDiagnosticSeverity = "error" | "warning";
+export type ParseDiagnostic = {
+	lineNumber: number;
+	severity: ParseDiagnosticSeverity;
+	message: string;
+	text: string;
+};
+export type ASSFileParseResult = {
+	file: ASSFile;
+	diagnostics: ParseDiagnostic[];
+};
 export declare function parseASSFile(text: string): ASSFile | null;
+export declare function tryParseASSFile(text: string): ASSFileParseResult;
 export declare function parseStyle(text: string): [
 	Style | undefined,
 	string
@@ -483,6 +495,7 @@ export type TagText = {
 };
 export type Tags = TagA | TagAn | TagB | TagBlur | TagBord | TagXbord | TagYbord | TagC | Tag1c | Tag2c | Tag3c | Tag4c | TagAlpha | Tag1a | Tag2a | Tag3a | Tag4a | TagClip | TagIclip | TagFad | TagFade | TagFax | TagFay | TagFe | TagFn | TagFscx | TagFscy | TagFsp | TagKLowerCase | TagKUpperCase | TagKf | TagKo | TagOrg | TagP | TagPbo | TagQ | TagR | TagS | TagShad | TagXshad | TagYshad | TagU | TagUnknown | TagBe | TagFr | TagFrx | TagFry | TagFrz | TagI | TagFs | TagT | TagText | TagPos | TagMove;
 export declare function parseColorBGR(text: string): ColorBGR | null;
+export declare function colorBGRFromHex(hex: string): ColorBGR;
 export declare enum DrawingCommandNames {
 	move = "m",
 	moveNoClose = "n",
@@ -598,6 +611,7 @@ export declare function hexToNumber(s: string): number;
 export declare function numberToHex(n: number): string;
 export declare function interpolate(min: number, max: number, intervals: number): number[];
 export declare function truncate(n: number, decimals: number): number;
+export declare function findAllTags<T extends Tags>(items: ContentItem[], tagName: TagName): T[];
 export declare function findA(items: ContentItem[]): TagA | null;
 export declare function findB(items: ContentItem[]): TagB | null;
 export declare function findColor(items: ContentItem[]): TagC | null;
@@ -714,5 +728,6 @@ export declare function setTag<T extends Tags>(items: ContentItem[], tagName: Ta
 	T
 ];
 export declare function removeTag(items: ContentItem[], tagName: TagName): void;
+export declare function removeAllTags(items: ContentItem[], tagName: TagName): void;
 
 export {};
