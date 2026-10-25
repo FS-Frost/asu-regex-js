@@ -21,7 +21,7 @@ export function parseDrawingCommands(text: string): DrawingCommand[] {
 
     let i = 0;
     while (i < tokens.length) {
-        const token = tokens[i].toLowerCase();
+        const token = (tokens[i] ?? "").toLowerCase();
 
         switch (token) {
             case DrawingCommandNames.move: {
@@ -104,11 +104,10 @@ export function parseDrawingCommands(text: string): DrawingCommand[] {
                 const points: DrawingPoint[] = [];
                 i++;
                 while (i + 1 < tokens.length) {
-                    const xStr = tokens[i];
-                    const yStr = tokens[i + 1];
+                    const xStr = tokens[i] ?? "";
+                    const yStr = tokens[i + 1] ?? "";
 
-                    // If the next token is a command letter, break out
-                    if (DrawingCommandName.safeParse(xStr).success) {
+                    if (isDrawingCommandToken(xStr)) {
                         break;
                     }
 
@@ -123,8 +122,7 @@ export function parseDrawingCommands(text: string): DrawingCommand[] {
                 break;
             }
             default:
-                // Implicit line command if there are two numbers and no command letter
-                if (!Number.isNaN(Number(token)) && i + 1 < tokens.length && !Number.isNaN(Number(tokens[i + 1]))) {
+                if (isImplicitLineStart(tokens, i)) {
                     commands.push({
                         name: DrawingCommandNames.line,
                         x: Number(token),
@@ -139,4 +137,16 @@ export function parseDrawingCommands(text: string): DrawingCommand[] {
     }
 
     return commands;
+}
+
+function isDrawingCommandToken(token: string): boolean {
+    return DrawingCommandName.safeParse(token.toLowerCase()).success;
+}
+
+function isImplicitLineStart(tokens: string[], index: number): boolean {
+    return isNumberToken(tokens[index]) && isNumberToken(tokens[index + 1]);
+}
+
+function isNumberToken(token: string | undefined): boolean {
+    return token != null && !Number.isNaN(Number(token));
 }

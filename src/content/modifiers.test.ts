@@ -16,6 +16,12 @@ test("merge neighboring effects", () => {
     expect(asu.contentsToString(items)).toEqual(expectedText);
 });
 
+test("merge three or more neighboring effects", () => {
+    const items = asu.parseContent("{\\b1}{\\i1}{\\u1}x{\\s1}{\\fs20}");
+    asu.mergeNeighboringEffects(items);
+    expect(asu.contentsToString(items)).toEqual("{\\b1\\i1\\u1}x{\\s1\\fs20}");
+});
+
 test("remove tag", () => {
     const text = "{\\be5\\fs16\\pos(10,20)}{¡Buenos días, {\\i1}Chitanda-san{\\i0}!";
     const expectedText = "{\\be5\\pos(10,20)}{¡Buenos días, {\\i1}Chitanda-san{\\i0}!";
@@ -28,6 +34,38 @@ test("remove not found tag", () => {
     const text = "{\\be5\\pos(10,20)}{¡Buenos días, {\\i1}Chitanda-san{\\i0}!";
     const items = asu.parseContent(text);
     asu.removeTag(items, asu.TagName.fs);
+    expect(asu.contentsToString(items)).toEqual(text);
+});
+
+test("optimize content removes overridden tags in each effect block", () => {
+    const items = asu.parseContent("{\\fs20\\fs30}Kirino{\\b1\\b0}-san");
+    asu.optimizeContent(items);
+    expect(asu.contentsToString(items)).toEqual("{\\fs30}Kirino{\\b0}-san");
+});
+
+test("truncate number tags floors colors and truncates clip vector scale", () => {
+    const items: asu.ContentItem[] = [{
+        name: "effect",
+        tags: [
+            { name: asu.TagName.color1, blue: 10.7, green: 20.2, red: 30.9 },
+            { name: asu.TagName.clip, type: "vector", scale: 2.567, commands: "m 0 0 l 1 1" },
+        ],
+    }];
+
+    asu.truncateNumberTags(items, 1);
+    expect(asu.contentsToString(items)).toEqual("{\\1c&H0A141E&\\clip(2.5,m 0 0 l 1 1)}");
+});
+
+test("remove all tags across effect blocks", () => {
+    const items = asu.parseContent("{\\fs20\\b1}Kirino{\\fs30\\fs40}-san{\\i1}!");
+    asu.removeAllTags(items, asu.TagName.fs);
+    expect(asu.contentsToString(items)).toEqual("{\\b1}Kirino{}-san{\\i1}!");
+});
+
+test("remove all tags keeps tags inside transforms", () => {
+    const text = "{\\t(\\fs40)}Kirino";
+    const items = asu.parseContent(text);
+    asu.removeAllTags(items, asu.TagName.fs);
     expect(asu.contentsToString(items)).toEqual(text);
 });
 
@@ -56,7 +94,7 @@ test("itemsToTags and tagsToItems", () => {
     expect(tags.length).toBe(1);
     const newItems = asu.tagsToItems(tags);
     expect(newItems.length).toBe(1);
-    expect(newItems[0].name).toBe("effect");
+    expect(newItems[0]?.name).toBe("effect");
 
     expect(asu.itemsToTags([])).toEqual([]);
     expect(asu.itemsToTags([{ name: "text", value: "hello" }])).toEqual([]);

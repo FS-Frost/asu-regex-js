@@ -1,11 +1,16 @@
 {
     "name": "@fs-frost/asu",
-    "version": "1.15.0",
+    "version": "1.16.0",
     "exports": "./src/asu.ts",
     "license": "MIT",
     "publish": {
+        "include": [
+            "src/**/*.ts",
+            "README.md",
+            "LICENSE"
+        ],
         "exclude": [
-            "ASS File Format Specification.html"
+            "src/**/*.test.ts"
         ]
     }
 }

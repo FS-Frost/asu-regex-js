@@ -289,6 +289,19 @@ test("find fn", () => {
     expect(asu.contentsToString(result)).toEqual(text);
 });
 
+test("find all fn across effect blocks", () => {
+    const text = "{\\i1}Kirino{\\fnArial}-san{\\fnComic Sans}!";
+    const result = asu.parseContent(text);
+    const tags = asu.findAllTags<asu.TagFn>(result, asu.TagName.fn);
+    expect(tags.map((tag) => tag.font)).toEqual(["Arial", "Comic Sans"]);
+    expect(asu.findFn(result)).toBeNull();
+});
+
+test("find all fn returns empty when missing", () => {
+    const result = asu.parseContent("{\\i1}Kirino-san");
+    expect(asu.findAllTags(result, asu.TagName.fn)).toEqual([]);
+});
+
 // i
 test("find i", () => {
     const text = "{\\i1}Kirino-san{\\i0}";

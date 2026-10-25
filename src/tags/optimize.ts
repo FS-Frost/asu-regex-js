@@ -68,8 +68,7 @@ function getWorkingTagsAfterReset(tags: Tags[]): Tags[] {
 
 function getLastTagIndices(tags: Tags[]): Map<TagName, number> {
     const lastIndices = new Map<TagName, number>();
-    for (let i = 0; i < tags.length; i++) {
-        const tag = tags[i];
+    for (const [i, tag] of tags.entries()) {
         if (overridableTags.has(tag.name)) {
             lastIndices.set(tag.name, i);
         }
@@ -79,9 +78,7 @@ function getLastTagIndices(tags: Tags[]): Map<TagName, number> {
 
 function filterRedundantTags(tags: Tags[], lastIndices: Map<TagName, number>): Tags[] {
     const result: Tags[] = [];
-    for (let i = 0; i < tags.length; i++) {
-        const tag = tags[i];
-
+    for (const [i, tag] of tags.entries()) {
         if (tag.name === TagName.t) {
             const tTag: TagT = {
                 ...tag,

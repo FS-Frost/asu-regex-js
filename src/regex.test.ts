@@ -42,20 +42,19 @@ describe("regex", () => {
         const input = "&HFF00A2&";
         const match = regexColorBGR.exec(input);
         expect(match).not.toBeNull();
-        const groups = match?.groups;
-        expect(groups?.color_bgr_blue).toBe("FF");
-        expect(groups?.color_bgr_green).toBe("00");
-        expect(groups?.color_bgr_red).toBe("A2");
+        expect(match?.groups?.color_bgr).toBe("FF00A2");
     });
 
     test("regexColor parses valid color tag", () => {
         const input = "\\c&HFF00A2&";
         const match = regexColor.exec(input);
         expect(match).not.toBeNull();
-        const groups = match?.groups;
-        expect(groups?.color_bgr_blue).toBe("FF");
-        expect(groups?.color_bgr_green).toBe("00");
-        expect(groups?.color_bgr_red).toBe("A2");
+        expect(match?.groups?.color_hex).toBe("FF00A2");
+    });
+
+    test("regexColor parses short color tag without trailing ampersand", () => {
+        const match = regexColor.exec("\\c&HFF");
+        expect(match?.groups?.color_hex).toBe("FF");
     });
 
     test("regexPos parses pos tag", () => {

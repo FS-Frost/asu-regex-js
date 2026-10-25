@@ -94,7 +94,7 @@ test("parse tags with bad args", () => {
             throw `null fx for:\n${text}`;
         }
 
-        expect(fx.tags[0].name).toEqual(asu.TagName.unknown);
+        expect(fx.tags[0]?.name).toEqual(asu.TagName.unknown);
     }
 });
 

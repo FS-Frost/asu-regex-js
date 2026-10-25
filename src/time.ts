@@ -1,3 +1,5 @@
+import * as regex from "./regex";
+
 export type Time = {
     hours: number;
     minutes: number;
@@ -17,9 +19,8 @@ export function secondsToTime(seconds: number): Time {
 }
 
 export function parseTime(text: string): Time | null {
-    const regexTime = /(?<h>\d+):(?<m>[0-9]{1,2}?):(?<s>[0-9]{1,2}(?:\.[0-9]{1,2})?)/;
-    const match = text.match(regexTime);
-    if (!match || match.length === 0) {
+    const match = text.match(regex.regexTimeParts);
+    if (match == null) {
         return null;
     }
 
@@ -38,14 +39,22 @@ export function parseTime(text: string): Time | null {
 }
 
 export function adjustTimeOverplus(time: Time): void {
-    if (time.seconds >= 60) {
-        time.seconds -= 60;
-        time.minutes++;
+    if (Number.isFinite(time.seconds)) {
+        const carriedMinutes = Math.floor(time.seconds / 60);
+        time.seconds -= carriedMinutes * 60;
+        time.minutes += carriedMinutes;
     }
 
-    if (time.minutes >= 60) {
-        time.minutes -= 60;
-        time.hours++;
+    if (Number.isFinite(time.minutes)) {
+        const carriedHours = Math.floor(time.minutes / 60);
+        time.minutes -= carriedHours * 60;
+        time.hours += carriedHours;
+    }
+
+    if (time.hours < 0) {
+        time.hours = 0;
+        time.minutes = 0;
+        time.seconds = 0;
     }
 
     if (time.hours >= 9) {

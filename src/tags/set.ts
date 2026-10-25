@@ -380,3 +380,11 @@ export function removeTag(items: ContentItem[], tagName: TagName): void {
 
     fx.tags.splice(index, 1);
 }
+
+export function removeAllTags(items: ContentItem[], tagName: TagName): void {
+    for (const item of items) {
+        if (item.name === "effect") {
+            item.tags = item.tags.filter((tag) => tag.name !== tagName);
+        }
+    }
+}

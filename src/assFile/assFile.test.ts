@@ -121,10 +121,158 @@ test("assFile: ASSFileToString and full parse", () => {
     expect(parsed).not.toBeNull();
     expect(parsed?.aegisubProjectGarbage.comments).toContain("Project garbage comment");
     expect(parsed?.scriptInfo.comments).toContain("Script info comment");
-    expect(parsed?.fonts.files[0].name).toBe("font.ttf");
-    expect(parsed?.fonts.files[0].data).toContain("fontdata1");
-    expect(parsed?.graphics.files[0].name).toBe("graphic.png");
+    expect(parsed?.fonts.files[0]?.name).toBe("font.ttf");
+    expect(parsed?.fonts.files[0]?.data).toContain("fontdata1");
+    expect(parsed?.graphics.files[0]?.name).toBe("graphic.png");
     expect(parsed?.extraData.data).toContain("extradata1");
+});
+
+test("assFile: remove UTF-8 BOM", () => {
+    const assFile = asu.parseASSFile("\uFEFF[Script Info]\nTitle: x");
+    expect(assFile?.scriptInfo.properties.get("Title")).toBe("x");
+});
+
+test("assFile: key-value pairs split at the first colon", () => {
+    const assFile = asu.parseASSFile("[Script Info]\nTitle: a: b");
+    expect(assFile?.scriptInfo.properties.get("Title")).toBe("a: b");
+});
+
+test("assFile: format lines keep only the field list", () => {
+    const assFile = asu.parseASSFile("[V4+ Styles]\nFormat: Name, Fontname\n\n[Events]\nFormat:  Layer, Start ");
+    expect(assFile?.styles.format).toBe("Name, Fontname");
+    expect(assFile?.events.format).toBe("Layer, Start");
+    expect(asu.sectionEventsToString(assFile!.events)).toBe("[Events]\nFormat: Layer, Start");
+});
+
+test("assFile: diagnostics show the invalid line", () => {
+    const events = asu.tryParseASSFile("[Events]\nInvalidEvent");
+    expect(events.diagnostics).toEqual([
+        {
+            lineNumber: 2,
+            severity: "error",
+            message: "not a event (dialogue / comment): InvalidEvent",
+            text: "InvalidEvent",
+        },
+    ]);
+
+    const garbage = asu.tryParseASSFile("[Aegisub Project Garbage]\nInvalidGarbage");
+    expect(garbage.diagnostics[0]?.message).toContain("failed to parse project garbage line");
+});
+
+test("assFile: try parse keeps valid lines and reports invalid ones", () => {
+    const text = [
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        "Style: Broken",
+        "Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hola",
+        "NotAnEvent",
+        "Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Mundo",
+    ].join("\n");
+
+    const { file, diagnostics } = asu.tryParseASSFile(text);
+    expect(file.styles.styles.map((style) => style.name)).toEqual(["Default"]);
+    expect(file.events.lines.map((line) => line.content)).toEqual(["Hola", "Mundo"]);
+    expect(diagnostics.map((diagnostic) => [diagnostic.lineNumber, diagnostic.severity])).toEqual([
+        [3, "error"],
+        [9, "error"],
+    ]);
+    expect(asu.parseASSFile(text)).toBeNull();
+});
+
+test("assFile: unknown sections and lines outside a section are warnings", () => {
+    const { diagnostics } = asu.tryParseASSFile("Orphan\n[Unknown Section]\nLine\nOther line");
+    expect(diagnostics).toEqual([
+        {
+            lineNumber: 1,
+            severity: "warning",
+            message: "line outside a known section",
+            text: "Orphan",
+        },
+        {
+            lineNumber: 2,
+            severity: "warning",
+            message: "unknown section",
+            text: "[Unknown Section]",
+        },
+    ]);
+    expect(asu.parseASSFile("[Unknown Section]\nLine")).not.toBeNull();
+});
+
+test("assFile: ssa v4 styles header is a styles section", () => {
+    const text = "[V4 Styles]\nStyle: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1";
+    const { file, diagnostics } = asu.tryParseASSFile(text);
+    expect(diagnostics).toEqual([]);
+    expect(file.styles.styles.map((style) => style.name)).toEqual(["Default"]);
+});
+
+test("assFile: parsing does not write to the console", () => {
+    const originalConsoleError = console.error;
+    let consoleErrorCalls = 0;
+    console.error = () => consoleErrorCalls++;
+    asu.parseASSFile("[Events]\nInvalidEvent\n[Unknown]\nLine");
+    console.error = originalConsoleError;
+    expect(consoleErrorCalls).toEqual(0);
+});
+
+test("assFile: styles follow the order of the format line", () => {
+    const text = [
+        "[V4+ Styles]",
+        "Format: Fontname, Name, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        "Style: Arial,Default,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,-1.5,0,1,2,2,8,10,10,10,1",
+    ].join("\n");
+
+    const { file, diagnostics } = asu.tryParseASSFile(text);
+    expect(diagnostics).toEqual([]);
+    expect(file.styles.styles[0]?.name).toEqual("Default");
+    expect(file.styles.styles[0]?.fontName).toEqual("Arial");
+    expect(file.styles.styles[0]?.spacing).toEqual(-1.5);
+    expect(file.styles.styles[0]?.alignment).toEqual(Alignments.UP_CENTER);
+    expect(asu.sectionStylesToString(file.styles)).toEqual(text);
+});
+
+test("assFile: ssa v4 styles use tertiary colour as outline and defaults for missing fields", () => {
+    const text = [
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding",
+        "Style: Old,Tahoma,24,&H00FFFFFF,&H000000FF,&H00112233,&H00000000,-1,0,1,2,0,2,10,10,10,0,1",
+    ].join("\n");
+
+    const { file, diagnostics } = asu.tryParseASSFile(text);
+    expect(diagnostics).toEqual([]);
+    const style = file.styles.styles[0];
+    expect(style?.outlineColor).toEqual("112233");
+    expect(style?.bold).toEqual(-1);
+    expect(style?.underline).toEqual(0);
+    expect(style?.scaleX).toEqual(100);
+    expect(style?.spacing).toEqual(0);
+    expect(asu.sectionStylesToString(file.styles)).toEqual(text);
+});
+
+test("assFile: events follow the order of the format line", () => {
+    const text = [
+        "[Events]",
+        "Format: Layer, Start, End, Style, Text",
+        "Dialogue: 1,0:00:01.00,0:00:02.00,Default,Hola, mundo",
+    ].join("\n");
+
+    const { file, diagnostics } = asu.tryParseASSFile(text);
+    expect(diagnostics).toEqual([]);
+    const line = file.events.lines[0];
+    expect(line?.layer).toEqual(1);
+    expect(line?.style).toEqual("Default");
+    expect(line?.actor).toEqual("");
+    expect(line?.content).toEqual("Hola, mundo");
+    expect(asu.sectionEventsToString(file.events)).toEqual(text);
+});
+
+test("assFile: style with fewer values than the format is an error", () => {
+    const text = "[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial";
+    const { diagnostics } = asu.tryParseASSFile(text);
+    expect(diagnostics.map((diagnostic) => diagnostic.severity)).toEqual(["error"]);
 });
 
 test("assFile: parsing errors", () => {

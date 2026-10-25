@@ -48,6 +48,23 @@ console.log(asu.lineToString(line));
 // Dialogue: 0,1:23:45.67,2:34:56.78,Oreki,actor,12,23,34,fx,Some {\i1}other{\i0} text
 ```
 
+### Parse a file
+
+`parseASSFile` returns `null` if any line is invalid. `tryParseASSFile` keeps the valid lines and reports the invalid ones:
+
+```ts
+import * as asu from "@fs-frost/asu";
+
+const { file, diagnostics } = asu.tryParseASSFile(text);
+for (const diagnostic of diagnostics) {
+    console.warn(`line ${diagnostic.lineNumber} (${diagnostic.severity}): ${diagnostic.message}`);
+}
+
+console.log(file.events.lines.length);
+```
+
+Styles and events follow the `Format:` line of the file, so columns in another order (or SSA v4 `[V4 Styles]`) are read and written back in their original order.
+
 ### Set tag
 
 ```ts
@@ -80,6 +97,23 @@ console.log(asu.contentsToString(items));
 // {\blur4\fs32}Kirino-san
 ```
 
+`findX` helpers only search the first `{...}` block. To collect a tag from every block, use `findAllTags`:
+
+```ts
+import * as asu from "@fs-frost/asu";
+
+const text = "{\\i1}Kirino{\\fnArial}-san{\\fnComic Sans}!";
+const items = asu.parseContent(text);
+const fonts = asu.findAllTags<asu.TagFn>(items, asu.TagName.fn);
+
+console.log(fonts.map((tag) => tag.font));
+// ["Arial", "Comic Sans"]
+
+asu.removeAllTags(items, asu.TagName.fn);
+console.log(asu.contentsToString(items));
+// {\i1}Kirino{}-san{}!
+```
+
 ### Create tag
 
 ```ts
@@ -105,14 +139,18 @@ console.log(asu.contentsToString(items));
 bun install
 ```
 
-### Run tests
+### Run checks
 
 ```sh
-bun test --coverage
-bunx eslint
+bun run check         # tests with coverage (95% per file), eslint and tsc
+bun run bench         # parser performance
 bun run bundle
-bun run test:publish
+bun run test:publish  # JSR dry-run
 ```
+
+### Release
+
+Bump the version in `jsr.json` and push to `main`. If CI passes, the new version is published to JSR and a `vX.Y.Z` tag with a GitHub release is created. Pushes without a new version publish nothing.
 
 # Applications using Asu
 

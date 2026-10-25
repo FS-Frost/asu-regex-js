@@ -63,3 +63,23 @@ test("math: truncate a non-number", () => {
     const result = truncate(Number.NaN, 2);
     expect(result).toEqual(Number.NaN);
 });
+
+test("math: truncate to zero decimals keeps the integer part", () => {
+    expect(truncate(1.5, 0)).toBe(1);
+    expect(truncate(-1.99, 0)).toBe(-1);
+    expect(truncate(123.456, -1)).toBe(123);
+});
+
+test("math: truncate cuts the decimal text without float errors", () => {
+    expect(truncate(4.35, 2)).toBe(4.35);
+    expect(truncate(0.1 + 0.2, 2)).toBe(0.3);
+    expect(truncate(-1.23456, 3)).toBe(-1.234);
+    expect(truncate(5, 2)).toBe(5);
+});
+
+test("math: truncate numbers in exponent notation", () => {
+    expect(truncate(1e21, 2)).toBe(1e21);
+    expect(truncate(1.5e-7, 8)).toBe(1.5e-7);
+    expect(truncate(1.5e-7, 2)).toBe(0);
+    expect(truncate(Infinity, 2)).toBe(Infinity);
+});

@@ -70,6 +70,12 @@ function findTag<T extends Tags>(items: ContentItem[], tagName: TagName): T | nu
     return tag as T;
 }
 
+export function findAllTags<T extends Tags>(items: ContentItem[], tagName: TagName): T[] {
+    return items
+        .flatMap((item) => item.name === "effect" ? item.tags : [])
+        .filter((tag) => tag.name === tagName) as T[];
+}
+
 export function findA(items: ContentItem[]): TagA | null {
     return findTag<TagA>(items, TagName.a);
 }

@@ -4,25 +4,17 @@ import { optimizeTags } from "../tags/optimize";
 import { ContentItem } from "./types";
 
 export function mergeNeighboringEffects(items: ContentItem[]): void {
-    const indexToRemove: number[] = [];
-    for (let i = 0; i < items.length; i++) {
-        const item = items[i];
+    for (const [i, item] of items.entries()) {
         if (item.name != "effect") {
             continue;
         }
 
-        const nextItem = items[i + 1];
-        if (nextItem == null || nextItem.name != "effect") {
-            i++;
-            continue;
+        let nextItem = items[i + 1];
+        while (nextItem?.name == "effect") {
+            item.tags.push(...nextItem.tags);
+            items.splice(i + 1, 1);
+            nextItem = items[i + 1];
         }
-
-        item.tags.push(...nextItem.tags);
-        indexToRemove.push(i + 1);
-    }
-
-    for (const index of indexToRemove.reverse()) {
-        items.splice(index, 1);
     }
 }
 

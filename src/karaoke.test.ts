@@ -14,6 +14,25 @@ test("karaoke: word is not romaji", () => {
     expect(result).toBeFalse();
 });
 
+test("karaoke: word with a non-romaji prefix is not romaji", () => {
+    expect(isRomajiWord("xka")).toBeFalse();
+    expect(isRomajiWord("ka!")).toBeTrue();
+});
+
+test("karaoke: split syllabes with a leading space", () => {
+    const line = generateDefaultLine();
+    line.content = " ka";
+    splitSyllabes(line);
+    expect(line.content).toEqual("{\\kf500}ka");
+});
+
+test("karaoke: split syllabes of empty content keeps the line", () => {
+    const line = generateDefaultLine();
+    line.content = "";
+    splitSyllabes(line);
+    expect(line.content).toEqual("");
+});
+
 test("karaoke: split syllabes with non-romaji words", () => {
     const expectedText = "Dialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,{\\kf167}ueh {\\kf167}ta{\\kf166}i";
     const line = generateDefaultLine();

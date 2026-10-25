@@ -1,5 +1,6 @@
 import { Alignments } from "./alignment";
 import { Encodings } from "./encoding";
+import { defaultStylesFormat, reorderStyleToFileFormat } from "./format";
 import { Style, styleToString } from "./style";
 
 export type SectionStyles = {
@@ -9,14 +10,14 @@ export type SectionStyles = {
 
 export function newSectionStyles(): SectionStyles {
     return {
-        format: "Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        format: defaultStylesFormat,
         styles: [],
     };
 }
 
 export function generateDefaultSectionStyles(): SectionStyles {
     return {
-        format: "Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        format: defaultStylesFormat,
         styles: [
             generateDefaultStyle(),
         ],
@@ -27,7 +28,7 @@ export function sectionStylesToString(info: SectionStyles): string {
     let s = "[V4+ Styles]";
     s += `\nFormat: ${info.format}`;
     for (const style of info.styles) {
-        s += `\n${styleToString(style)}`;
+        s += `\n${reorderStyleToFileFormat(styleToString(style), info.format)}`;
     }
 
     return s;

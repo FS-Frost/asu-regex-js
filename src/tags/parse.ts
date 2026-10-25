@@ -1,5 +1,5 @@
 import * as regex from "../regex";
-import { tagParsers } from "./registry";
+import { findTagParserCandidates } from "./registry";
 import {
     TagName,
     Tags,
@@ -8,62 +8,20 @@ import {
     TagUnknown,
 } from "./types";
 
+type LeadingTag = {
+    tag: Tags;
+    length: number;
+};
+
 export function parseTags(text: string, tags: Tags[]): Tags[] {
-    const tagNameSource = text.substring(1);
-    const matchTagT = text.match(regex.regexTagT);
-    if (matchTagT && matchTagT.length > 0) {
-        return parseTagT(text, tags, tagNameSource, matchTagT);
+    let remaining = text;
+    while (remaining.length > 0) {
+        const leading = parseLeadingTag(remaining);
+        tags.push(leading.tag);
+        remaining = remaining.substring(leading.length);
     }
 
-    const matchText = text.match(regex.regexText);
-    if (matchText && matchText.length > 0) {
-        const value = matchText[0];
-
-        tags.push({
-            name: TagName.text,
-            value: value,
-        } satisfies TagText);
-
-        text = text.substring(value.length);
-        if (text.length > 0) {
-            parseTags(text, tags);
-        }
-
-        return tags;
-    }
-
-    const matchUnitTags = text.match(regex.regexTags);
-    if (!matchUnitTags || matchUnitTags.length === 0) {
-        return tags;
-    }
-
-    function parseNextTag(tags: Tags[], parsedTag: Tags, parsedTextLength: number): Tags[] {
-        tags.push(parsedTag);
-
-        text = text.substring(parsedTextLength);
-        if (text.length > 0) {
-            parseTags(text, tags);
-        }
-
-        return tags;
-    }
-
-    const currentTagText = matchUnitTags[0];
-
-    for (const parser of tagParsers) {
-        const match = currentTagText.match(parser.regex)?.groups;
-        if (match != null) {
-            const tag = parser.parse(match);
-            return parseNextTag(tags, tag, currentTagText.length);
-        }
-    }
-
-    const tag: TagUnknown = {
-        name: TagName.unknown,
-        value: currentTagText,
-    };
-
-    return parseNextTag(tags, tag, currentTagText.length);
+    return tags;
 }
 
 export function parseTagT(
@@ -73,42 +31,106 @@ export function parseTagT(
     matchTagT: RegExpMatchArray,
 ): Tags[] {
     if (tagNameSource.startsWith(TagName.t)) {
-        const match = matchTagT[0].match(regex.regexTagT)?.groups;
-        const rawTags = match?.tags ?? "";
-        const subtags: Tags[] = [];
-        parseTags(rawTags, subtags);
+        tags.push(tagTFromMatch(matchTagT));
+    }
 
-        const arg1 = match?.arg1 ? Number(match.arg1) : null;
-        const arg2 = match?.arg2 ? Number(match.arg2) : null;
-        const arg3 = match?.arg3 ? Number(match.arg3) : null;
+    return parseTags(text.substring(matchTagT[0].length), tags);
+}
 
-        const tag: TagT = {
-            name: TagName.t,
-            accel: null,
-            t1: null,
-            t2: null,
-            tags: subtags,
-        };
+function parseLeadingTag(text: string): LeadingTag {
+    return parseLeadingTagT(text)
+        ?? parseLeadingText(text)
+        ?? parseLeadingUnitTag(text);
+}
 
-        if (arg1 !== null && arg2 !== null && arg3 !== null) {
-            tag.t1 = arg1;
-            tag.t2 = arg2;
-            tag.accel = arg3;
-        } else if (arg1 !== null && arg2 !== null && arg3 === null) {
-            tag.t1 = arg1;
-            tag.t2 = arg2;
-            tag.accel = null;
-        } else if (arg1 !== null) {
-            tag.accel = arg1;
+function parseLeadingTagT(text: string): LeadingTag | null {
+    const matchTagT = text.match(regex.regexTagT);
+    if (matchTagT == null) {
+        return null;
+    }
+
+    return {
+        tag: tagTFromMatch(matchTagT),
+        length: matchTagT[0].length,
+    };
+}
+
+function parseLeadingText(text: string): LeadingTag | null {
+    const value = text.match(regex.regexText)?.[0];
+    if (value == null) {
+        return null;
+    }
+
+    return {
+        tag: {
+            name: TagName.text,
+            value: value,
+        } satisfies TagText,
+        length: value.length,
+    };
+}
+
+function parseLeadingUnitTag(text: string): LeadingTag {
+    return parseLeadingKnownTag(text) ?? parseLeadingUnknownTag(text);
+}
+
+function parseLeadingKnownTag(text: string): LeadingTag | null {
+    const tagNameStart = 1;
+    for (const parser of findTagParserCandidates(text.charAt(tagNameStart))) {
+        if (!text.startsWith(parser.name, tagNameStart)) {
+            continue;
         }
 
-        tags.push(tag);
+        const match = text.match(parser.regex);
+        if (match != null) {
+            return {
+                tag: parser.parse(match.groups ?? {}),
+                length: match[0].length,
+            };
+        }
     }
 
-    text = text.substring(matchTagT[0].length);
-    if (text.length > 0) {
-        parseTags(text, tags);
+    return null;
+}
+
+function parseLeadingUnknownTag(text: string): LeadingTag {
+    const tagText = text.match(regex.regexUnknown)?.[0] ?? text;
+    return {
+        tag: {
+            name: TagName.unknown,
+            value: tagText,
+        } satisfies TagUnknown,
+        length: tagText.length,
+    };
+}
+
+function tagTFromMatch(matchTagT: RegExpMatchArray): TagT {
+    const match = matchTagT[0].match(regex.regexTagT)?.groups;
+    const subtags = parseTags(match?.tags ?? "", []);
+
+    const arg1 = match?.arg1 ? Number(match.arg1) : null;
+    const arg2 = match?.arg2 ? Number(match.arg2) : null;
+    const arg3 = match?.arg3 ? Number(match.arg3) : null;
+
+    const tag: TagT = {
+        name: TagName.t,
+        accel: null,
+        t1: null,
+        t2: null,
+        tags: subtags,
+    };
+
+    if (arg1 !== null && arg2 !== null && arg3 !== null) {
+        tag.t1 = arg1;
+        tag.t2 = arg2;
+        tag.accel = arg3;
+    } else if (arg1 !== null && arg2 !== null && arg3 === null) {
+        tag.t1 = arg1;
+        tag.t2 = arg2;
+        tag.accel = null;
+    } else if (arg1 !== null) {
+        tag.accel = arg1;
     }
 
-    return tags;
+    return tag;
 }

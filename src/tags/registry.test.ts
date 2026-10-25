@@ -1,6 +1,34 @@
 import { describe, expect, test } from "bun:test";
-import { tagParsers } from "./registry";
+import * as asu from "../asu";
+import { findTagParserByName, tagParsers } from "./registry";
 import { TagName } from "./types";
+
+const tagNamesWithoutParser = [TagName.t, TagName.text, TagName.unknown];
+const tagNamesWithoutAccessors = [TagName.text, TagName.unknown];
+
+function capitalize(text: string): string {
+    return text.charAt(0).toUpperCase() + text.substring(1);
+}
+
+describe("tag registry completeness", () => {
+    test("every tag name has a parser except transforms, text and unknown", () => {
+        const missingParsers = Object.values(TagName)
+            .filter((name) => !tagNamesWithoutParser.includes(name))
+            .filter((name) => findTagParserByName(name) == null);
+        expect(missingParsers).toEqual([]);
+    });
+
+    test("every tag name has find and set functions except text and unknown", () => {
+        const exportedFunctionNames = Object.entries(asu)
+            .filter(([, value]) => typeof value === "function")
+            .map(([name]) => name);
+        const missingAccessors = Object.entries(TagName)
+            .filter(([, name]) => !tagNamesWithoutAccessors.includes(name))
+            .flatMap(([key]) => [`find${capitalize(key)}`, `set${capitalize(key)}`])
+            .filter((functionName) => !exportedFunctionNames.includes(functionName));
+        expect(missingAccessors).toEqual([]);
+    });
+});
 
 describe("tagParsers", () => {
     test("should have a parser for move that parses correctly", () => {

@@ -1,5 +1,7 @@
 # Based on https://raw.githubusercontent.com/github/gitignore/main/Node.gitignore
 
+plan.md
+
 /examples/build
 /examples/bundles/files.json
 /examples/docs

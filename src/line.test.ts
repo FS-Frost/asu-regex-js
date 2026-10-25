@@ -19,6 +19,12 @@ test("parse invalid line", () => {
     expect(line).toBeNull();
 });
 
+test("parse invalid line (text before the line type)", () => {
+    const text = "xxDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,text";
+    const line = asu.parseLine(text);
+    expect(line).toBeNull();
+});
+
 test("parse invalid line (bad start time)", () => {
     const text = "Dialogue: 0,,0:00:05.00,Default,,0,0,0,,text";
     const line = asu.parseLine(text);

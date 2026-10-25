@@ -112,6 +112,21 @@ test("time: sum times", () => {
     expect(actualText).toEqual(expectedText);
 });
 
+test("time: adjust overplus of several minutes", () => {
+    const time: Time = { hours: 0, minutes: 0, seconds: 130.5 };
+    expect(timeToString(time)).toEqual("0:02:10.50");
+});
+
+test("time: adjust negative times to zero", () => {
+    const time: Time = { hours: 0, minutes: 0, seconds: -5 };
+    expect(timeToString(time)).toEqual("0:00:00.00");
+});
+
+test("time: borrow minutes for negative seconds", () => {
+    const time: Time = { hours: 0, minutes: 2, seconds: -5 };
+    expect(timeToString(time)).toEqual("0:01:55.00");
+});
+
 test("time: subtract times", () => {
     const t1: Time = {
         hours: 1,
