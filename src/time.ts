@@ -8,13 +8,13 @@ export type Time = {
 
 export function secondsToTime(seconds: number): Time {
     const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((((seconds / 3600) - hours) * 60));
-    seconds = seconds - hours * 3600 - minutes * 60;
+    const remainingSeconds = seconds - hours * 3600;
+    const minutes = Math.floor(remainingSeconds / 60);
 
     return {
         hours,
         minutes,
-        seconds,
+        seconds: remainingSeconds - minutes * 60,
     };
 }
 
@@ -57,7 +57,7 @@ export function adjustTimeOverplus(time: Time): void {
         time.seconds = 0;
     }
 
-    if (time.hours >= 9) {
+    if (time.hours > 9) {
         time.hours = 9;
         time.minutes = 59;
         time.seconds = 59.99;
@@ -65,10 +65,13 @@ export function adjustTimeOverplus(time: Time): void {
 }
 
 export function timeToString(time: Time): string {
-    adjustTimeOverplus(time);
-    const hours = time.hours.toFixed(0);
-    const minutes = time.minutes.toFixed(0).padStart("00".length, "0");
-    const seconds = time.seconds.toFixed(2).padStart("00.00".length, "0");
+    const centiseconds = timeToSeconds(time) * 100;
+    const roundingTolerance = centiseconds * Number.EPSILON;
+    const rounded = secondsToTime(Math.round(centiseconds + roundingTolerance) / 100);
+    adjustTimeOverplus(rounded);
+    const hours = rounded.hours.toFixed(0);
+    const minutes = rounded.minutes.toFixed(0).padStart("00".length, "0");
+    const seconds = rounded.seconds.toFixed(2).padStart("00.00".length, "0");
     return `${hours}:${minutes}:${seconds}`;
 }
 
