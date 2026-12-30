@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Time, parseTime, subtractTimes, sumTimes, timeToSeconds, timeToString } from "./time";
+import { Time, parseTime, secondsToTime, subtractTimes, sumTimes, timeToSeconds, timeToString } from "./time";
 
 test("time: parse time", () => {
     const text = "1:23:45.67";
@@ -16,6 +16,32 @@ test("time: parse invalid time", () => {
     const text = "invalid:time";
     const time = parseTime(text);
     expect(time).toBeNull();
+});
+
+test("time: split exact minute boundaries without rounding fractional seconds", () => {
+    expect(secondsToTime(3660)).toEqual({ hours: 1, minutes: 1, seconds: 0 });
+    expect(secondsToTime(3660.125)).toEqual({ hours: 1, minutes: 1, seconds: 0.125 });
+});
+
+test("time: carry rounded hundredths into minutes and hours", () => {
+    expect(timeToString(secondsToTime(59.994))).toBe("0:00:59.99");
+    expect(timeToString(secondsToTime(59.995))).toBe("0:01:00.00");
+    expect(timeToString(secondsToTime(59.996))).toBe("0:01:00.00");
+    expect(timeToString(secondsToTime(1079.995))).toBe("0:18:00.00");
+    expect(timeToString(secondsToTime(3599.995))).toBe("1:00:00.00");
+    expect(timeToString(secondsToTime(32399.996))).toBe("9:00:00.00");
+    expect(timeToString(secondsToTime(32945.25))).toBe("9:09:05.25");
+    expect(timeToString(secondsToTime(35999.996))).toBe("9:59:59.99");
+});
+
+test("time: a minute obtained by subtraction never prints 60 seconds", () => {
+    const end = parseTime("0:02:00.10");
+    const start = parseTime("0:01:00.10");
+    if (end == null || start == null) {
+        throw new Error("Expected valid timestamps");
+    }
+
+    expect(timeToString(subtractTimes(end, start))).toBe("0:01:00.00");
 });
 
 test("time: adjust hours overplus", () => {
